@@ -55,13 +55,14 @@ wtbs destroy <branch|path>  # remove worktree, straps, and state
 wtbs exec <branch|path> [cmd...]   # run a preset/alias/verb/command inside
 wtbs <branch|path> [cmd...]        # shorthand for exec
 wtbs straps                 # list available straps
+wtbs strap add <name>       # activate a strap in the current worktree
 wtbs strap customize <name> # copy a bundled strap into your repo to edit
 wtbs strap init <name>      # scaffold a new project strap
 wtbs --help
 ```
 
-Global options (any position for create/bootstrap/destroy; before the
-worktree name for exec/shorthand): `--dry-run`, `--main-repo <path>`,
+Global options (any position for create/bootstrap/destroy/strap add; before
+the worktree name for exec/shorthand): `--dry-run`, `--main-repo <path>`,
 `--config <path>`, `--base <ref>`, `--dir <name>` (default worktree dir is
 `<repo>-<branch>` as a sibling, slashes → dashes, full length),
 `--delete-branch`, `--no-publish`.
@@ -197,8 +198,10 @@ A strap is a **directory**: scripts plus its own private `strap.yml` (read
 by the strap, never by the core). The complete interface
 (docs/adr/0002, docs/adr/0007):
 
-- **Activation with parameters**: `straps: ["auto-ports(serve:8000;db)"]` —
-  the core parses the name for resolution/PATH/lifecycle and exports the
+- **Activation with parameters**: declare
+  `straps: ["auto-ports(serve:8000;db)"]` in `.wtbs.yml`, or run
+  `wtbs strap add "auto-ports(serve:8000)"` inside one worktree. The core
+  parses the bare name for resolution/PATH/lifecycle and exports the
   args verbatim as `WTBS_STRAP_ARGS_<NAME>`. Arg semantics are the strap's
   private schema.
 - **Verbs are executable files**: `wtbs <branch> share` runs the strap's
@@ -218,6 +221,23 @@ project's `.wtbs/straps/` (skip with `--no-publish` or `publish: false`) —
 the project owns its copies and bundled straps become seed material. `wtbs
 straps` lists them; `strap customize` copies a bundled strap into your repo;
 `strap init` scaffolds a new one.
+
+### Runtime activation
+
+Use `wtbs strap add <name>` inside a worktree to activate one optional strap
+without changing the project's `.wtbs.yml`:
+
+```bash
+wtbs create feature/reporting
+cd ~/sites/myapp-feature-reporting
+wtbs strap add postgres
+```
+
+The command runs only the added strap's `create` lifecycle, then reruns the
+project env strap. It does not rerun other straps or project hooks. Activation
+is persisted in wtbs's per-branch state after a successful create, so exec,
+bootstrap, and destroy include the strap later. Adding an active strap is an
+idempotent no-op. Use `--dry-run` to preview the operation without side effects.
 
 ### Bundled straps
 

@@ -8,6 +8,8 @@ set -euo pipefail
 #
 #   1. Activation, with optional parameters:
 #        straps: [valet, "auto-ports(serve:8000;db:33060)"]
+#      or `wtbs strap add <ref>` for one existing worktree. Runtime refs
+#      live in per-branch state, not the project config.
 #      The core parses the bare name for resolution/PATH/lifecycle and
 #      exports the args verbatim as WTBS_STRAP_ARGS_<NAME>. Arg semantics
 #      are the strap's private schema.
@@ -24,6 +26,9 @@ set -euo pipefail
 # WTBS_STRAPS_DIR overrides the bundled dir (mainly for tests).
 
 STRAPS_BUNDLED_DIR="${WTBS_STRAPS_DIR:-${LIB_DIR}/../straps}"
+RUNTIME_STRAPS=()
+
+source "${LIB_DIR}/strap-lib.sh"
 
 # Split an activation ref into bare name + args: "auto-ports(a;b)" sets
 # REF_NAME=auto-ports, REF_ARGS="a;b". A plain name leaves REF_ARGS empty.
@@ -75,10 +80,30 @@ resolve_strap() {
     fi
 }
 
-# List the raw activation refs (names with optional args) from the config.
+# Load activation refs added at runtime from the existing per-branch state.
+load_runtime_straps() {
+    local main_root="$1" worktree_root="$2"
+    RUNTIME_STRAPS=()
+    [[ -n "$worktree_root" && -d "$worktree_root" ]] || return 0
+
+    local branch branch_slug state_file line
+    branch="$(git -C "$worktree_root" rev-parse --abbrev-ref HEAD 2>/dev/null)" || return 0
+    branch_slug="$(slugify "$branch")"
+    state_file="$(state_file_path "$main_root" "$branch_slug")"
+    [[ -f "$state_file" ]] || return 0
+
+    while IFS= read -r line; do
+        if [[ "$line" =~ ^wtbs\.strap\.[0-9]+:\ (.*)$ ]]; then
+            RUNTIME_STRAPS+=("${BASH_REMATCH[1]}")
+        fi
+    done < "$state_file"
+}
+
+# List configured and runtime activation refs, preserving activation order.
 declared_straps() {
     local -n out_ref="$1"
     config_list straps out_ref
+    out_ref+=(${RUNTIME_STRAPS[@]+"${RUNTIME_STRAPS[@]}"})
 }
 
 # List resolved strap dirs for every declared ref (echoes "name<TAB>dir").
@@ -261,6 +286,67 @@ publish_straps() {
             info "scaffolded project env strap -> $env_strap"
         fi
     fi
+}
+
+cmd_strap_add() {
+    local ref="$1"
+    parse_strap_ref "$ref"
+    local name="$REF_NAME"
+    [[ "$name" != "env" ]] || fatal "strap 'env' is core-managed and cannot be added"
+
+    local main_root worktree_root
+    main_root="$(resolve_main_root "$MAIN_ROOT_OVERRIDE")"
+    worktree_root="$(pwd)"
+    require_not_main_root "$main_root"
+    load_project_config "$main_root" "$worktree_root"
+
+    local dir
+    dir="$(resolve_strap "$name" "$worktree_root" "$main_root")"
+    [[ -n "$dir" ]] || fatal "strap not found: '$name' (looked in worktree/main .wtbs/straps/ and bundled straps/)"
+
+    local -a active_refs=()
+    declared_straps active_refs
+    local active_ref
+    for active_ref in ${active_refs[@]+"${active_refs[@]}"}; do
+        parse_strap_ref "$active_ref"
+        if [[ "$REF_NAME" == "$name" ]]; then
+            info "strap '$name' is already active"
+            return 0
+        fi
+    done
+
+    local branch branch_slug db_name site
+    branch="$(git -C "$worktree_root" rev-parse --abbrev-ref HEAD 2>/dev/null)" || fatal "strap add requires a git worktree"
+    branch_slug="$(slugify "$branch")"
+    local registry_file
+    registry_file="$(registry_path "$main_root")"
+    db_name="$(state_get "$registry_file" "$branch" db)"
+    [[ -z "$db_name" ]] && db_name="$(compute_db_name "$branch" "$branch_slug")"
+    site="$(basename "$worktree_root" | tr '[:upper:]' '[:lower:]')"
+
+    local -A ctx
+    build_context ctx "$branch" "$branch_slug" "$site" "$db_name" "$worktree_root" "$main_root"
+    load_state_into_ctx "$(state_file_path "$main_root" "$branch_slug")" ctx
+
+    local runtime_index="${#RUNTIME_STRAPS[@]}"
+    RUNTIME_STRAPS+=("$ref")
+    publish_straps ctx
+    if [[ -f "$dir/create" ]]; then
+        _run_strap_script "$dir/create" "$name" ctx
+    fi
+
+    local state_file
+    state_file="$(state_file_path "$main_root" "$branch_slug")"
+    if [[ $DRY_RUN -eq 1 ]]; then
+        echo "[dry-run] state: wtbs.strap.${runtime_index}: ${ref}"
+    else
+        (
+            export WTBS_STATE_FILE="$state_file"
+            wtbs_state_set "wtbs.strap.${runtime_index}" "$ref"
+        )
+    fi
+    run_env_strap create ctx
+    info "activated strap '$name' for branch '$branch'"
 }
 
 cmd_straps() {

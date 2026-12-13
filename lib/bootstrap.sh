@@ -44,6 +44,7 @@ load_project_config() {
     apply_defaults
     # Straps are NOT merged into this config (docs/adr/0002): activation
     # refs are read separately via declared_straps.
+    load_runtime_straps "$main_root" "$worktree_root"
 }
 
 # Build the template context associative array. Core tokens: branch,
