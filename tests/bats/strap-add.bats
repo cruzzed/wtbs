@@ -102,6 +102,7 @@ create_worktree() {
     [ "$status" -eq 0 ]
     [[ "$output" == *"would run strap 'alpha' create"* ]]
     [[ "$output" == *"state: wtbs.strap.0: alpha"* ]]
+    [[ "$output" == *"would activate strap 'alpha'"* ]]
     [ ! -f alpha-create.out ]
     [ ! -f "$TMP_ORIGIN/.wtbs/worktrees/feature_dry_add.yml" ]
     ! grep -q "^ALPHA_READY=yes$" .env

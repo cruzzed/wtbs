@@ -346,7 +346,11 @@ cmd_strap_add() {
         )
     fi
     run_env_strap create ctx
-    info "activated strap '$name' for branch '$branch'"
+    if [[ $DRY_RUN -eq 1 ]]; then
+        echo "[dry-run] would activate strap '$name' for branch '$branch'"
+    else
+        info "activated strap '$name' for branch '$branch'"
+    fi
 }
 
 cmd_straps() {
