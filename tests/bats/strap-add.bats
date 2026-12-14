@@ -158,3 +158,40 @@ EOF
     [ "$status" -eq 1 ]
     [[ "$output" == *"main repo root"* ]]
 }
+
+@test "strap add from a worktree subdirectory uses the worktree root" {
+    local wt
+    wt="$(create_worktree feature/subdirectory)"
+    mkdir -p "$wt/nested"
+    cd "$wt/nested"
+    run "$SCRIPT" strap add alpha
+    [ "$status" -eq 0 ]
+    grep -qx "feature_subdirectory:" "$wt/alpha-create.out"
+    grep -qx "ALPHA_READY=yes" "$wt/.env"
+    [ ! -e "$wt/nested/alpha-create.out" ]
+    [ ! -e "$wt/nested/.env" ]
+}
+
+@test "strap add refuses a main repository subdirectory" {
+    mkdir -p "$TMP_ORIGIN/nested"
+    cd "$TMP_ORIGIN/nested"
+    run "$SCRIPT" strap add alpha
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"main repo root"* ]]
+    [ ! -e "$TMP_ORIGIN/nested/alpha-create.out" ]
+    [ ! -d "$TMP_ORIGIN/.wtbs/worktrees" ]
+}
+
+@test "configured straps shadow matching runtime activations" {
+    local wt
+    wt="$(create_worktree feature/shadow)"
+    cd "$wt"
+    run "$SCRIPT" strap add "alpha(runtime)"
+    [ "$status" -eq 0 ]
+
+    printf 'straps: ["alpha(configured)"]\n' > "$TMP_ORIGIN/.wtbs.yml"
+    run "$SCRIPT" bootstrap
+    [ "$status" -eq 0 ]
+    [ "$(wc -l < alpha-create.out)" -eq 2 ]
+    [[ "$(tail -n 1 alpha-create.out)" == "feature_shadow:configured" ]]
+}

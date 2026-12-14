@@ -99,11 +99,23 @@ load_runtime_straps() {
     done < "$state_file"
 }
 
-# List configured and runtime activation refs, preserving activation order.
+# List configured and runtime activation refs. Configured names shadow
+# duplicate runtime names; other runtime refs preserve activation order.
 declared_straps() {
     local -n out_ref="$1"
     config_list straps out_ref
-    out_ref+=(${RUNTIME_STRAPS[@]+"${RUNTIME_STRAPS[@]}"})
+
+    local -A configured_names=()
+    local ref
+    for ref in ${out_ref[@]+"${out_ref[@]}"}; do
+        parse_strap_ref "$ref"
+        configured_names["$REF_NAME"]=1
+    done
+    for ref in ${RUNTIME_STRAPS[@]+"${RUNTIME_STRAPS[@]}"}; do
+        parse_strap_ref "$ref"
+        [[ -n "${configured_names[$REF_NAME]:-}" ]] && continue
+        out_ref+=("$ref")
+    done
 }
 
 # List resolved strap dirs for every declared ref (echoes "name<TAB>dir").
@@ -296,8 +308,8 @@ cmd_strap_add() {
 
     local main_root worktree_root
     main_root="$(resolve_main_root "$MAIN_ROOT_OVERRIDE")"
-    worktree_root="$(pwd)"
-    require_not_main_root "$main_root"
+    worktree_root="$(git rev-parse --show-toplevel 2>/dev/null)" || fatal "strap add requires a git worktree"
+    [[ "$worktree_root" != "$main_root" ]] || fatal "you are running this from the main repo root. Create a worktree first."
     load_project_config "$main_root" "$worktree_root"
 
     local dir

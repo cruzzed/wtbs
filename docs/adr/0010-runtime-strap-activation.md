@@ -27,6 +27,8 @@ worktree.
 - Successful creates append an indexed `wtbs.strap.N` entry to the existing
   per-branch state file. Failed creates do not persist activation.
 - Configured entries remain first. Runtime entries follow in activation order.
+  A configured bare name shadows a matching runtime entry, so moving a runtime
+  strap into project config does not run its lifecycle twice.
 - Active strap resolution reads both sources, so exec, bootstrap, and destroy
   use runtime entries without another command-line option.
 - Adding an already-active bare strap name is an idempotent no-op. The
