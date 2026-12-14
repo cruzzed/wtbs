@@ -27,13 +27,14 @@ Commands:
                          command, lists what's available.
   <branch|path> [cmd...] Shorthand for exec.
   straps                 List available straps (worktree > main > bundled).
+  strap add <name>       Activate a strap in the current worktree.
   strap customize <name> Copy a bundled strap into .wtbs/straps/<name> for
                          editing (the local copy then shadows the bundled).
   strap init <name>      Scaffold a new project strap in .wtbs/straps/.
   --help                 Show this help.
 
-Global options (may appear in any position for create/bootstrap/destroy;
-before the worktree name for exec/shorthand):
+Global options (may appear in any position for create/bootstrap/destroy/
+strap add; before the worktree name for exec/shorthand):
   --dry-run              Preview without making changes; on create this
                          renders the full bootstrap plan (merged straps,
                          ports, env updates, and every hook command).
@@ -120,8 +121,12 @@ main() {
             cmd_straps
             ;;
         strap)
-            [[ ${#positionals[@]} -ge 1 ]] || fatal "strap requires a subcommand: customize | init"
+            [[ ${#positionals[@]} -ge 1 ]] || fatal "strap requires a subcommand: add | customize | init"
             case "${positionals[0]}" in
+                add)
+                    [[ ${#positionals[@]} -ge 2 ]] || fatal "strap add requires a strap name"
+                    cmd_strap_add "${positionals[1]}"
+                    ;;
                 customize)
                     [[ ${#positionals[@]} -ge 2 ]] || fatal "strap customize requires a strap name"
                     cmd_strap_customize "${positionals[1]}"
@@ -130,7 +135,7 @@ main() {
                     [[ ${#positionals[@]} -ge 2 ]] || fatal "strap init requires a strap name"
                     cmd_strap_init "${positionals[1]}"
                     ;;
-                *) fatal "unknown strap subcommand: ${positionals[0]} (customize | init)" ;;
+                *) fatal "unknown strap subcommand: ${positionals[0]} (add | customize | init)" ;;
             esac
             ;;
         *) fatal "unknown command: $command" ;;
