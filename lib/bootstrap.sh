@@ -342,17 +342,9 @@ cmd_destroy() {
     local main_root worktree_path branch branch_slug db_name
     main_root="$(resolve_main_root "$MAIN_ROOT_OVERRIDE")"
 
-    # Resolve path from branch name if needed. The registered-worktree lookup
-    # (which knows about custom --dir names) wins over the naming convention,
-    # but never resolves to the main repo itself.
-    if [[ -d "$target" ]]; then
-        worktree_path="$target"
-    else
-        worktree_path="$(_worktree_path_for_branch "$target")"
-        if [[ -z "$worktree_path" || "$worktree_path" == "$main_root" ]]; then
-            worktree_path="$(default_worktree_path "$main_root" "$target")"
-        fi
-    fi
+    # The registered-worktree lookup (which knows about custom --dir names)
+    # wins over the naming convention, but never resolves to the main repo.
+    worktree_path="$(resolve_worktree_target "$main_root" "$target")"
 
     branch="$(cd "$worktree_path" && git rev-parse --abbrev-ref HEAD 2>/dev/null)" || branch="unknown"
     branch_slug="$(slugify "$branch")"

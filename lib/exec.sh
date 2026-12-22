@@ -117,16 +117,7 @@ cmd_exec() {
     local main_root worktree_path=""
     main_root="$(resolve_main_root "$MAIN_ROOT_OVERRIDE")"
 
-    if _is_worktree_path "$target"; then
-        worktree_path="$(cd "$target" && pwd)"
-    else
-        worktree_path="$(_worktree_path_for_branch "$target")"
-        if [[ -z "$worktree_path" ]]; then
-            local candidate
-            candidate="$(default_worktree_path "$main_root" "$target")"
-            [[ -d "$candidate" ]] && worktree_path="$candidate"
-        fi
-    fi
+    worktree_path="$(resolve_worktree_target "$main_root" "$target")"
     [[ -n "$worktree_path" && -d "$worktree_path" ]] || fatal "no worktree found for: $target"
 
     load_project_config "$main_root" "$worktree_path"

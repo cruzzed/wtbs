@@ -51,9 +51,10 @@ with zero side effects.
 ```bash
 wtbs create <branch>        # create + bootstrap a worktree (branch optional)
 wtbs bootstrap              # bootstrap the current directory
-wtbs destroy <branch|path>  # remove worktree, straps, and state
-wtbs exec <branch|path> [cmd...]   # run a preset/alias/verb/command inside
-wtbs <branch|path> [cmd...]        # shorthand for exec
+wtbs list                   # list worktrees and their numeric @N targets
+wtbs destroy <branch|path|@N>  # remove worktree, straps, and state
+wtbs exec <branch|path|@N> [cmd...]   # run a preset/alias/verb/command inside
+wtbs <branch|path|@N> [cmd...]        # shorthand for exec
 wtbs straps                 # list available straps
 wtbs strap add <name>       # activate a strap in the current worktree
 wtbs strap customize <name> # copy a bundled strap into your repo to edit
@@ -61,11 +62,27 @@ wtbs strap init <name>      # scaffold a new project strap
 wtbs --help
 ```
 
-Global options (any position for create/bootstrap/destroy/strap add; before
-the worktree name for exec/shorthand): `--dry-run`, `--main-repo <path>`,
-`--config <path>`, `--base <ref>`, `--dir <name>` (default worktree dir is
-`<repo>-<branch>` as a sibling, slashes → dashes, full length),
-`--delete-branch`, `--no-publish`.
+Global options (any position for create/bootstrap/destroy/list/strap add;
+before the worktree target for exec/shorthand): `--dry-run`,
+`--main-repo <path>`, `--config <path>`, `--base <ref>`, `--dir <name>`
+(default worktree dir is `<repo>-<branch>` as a sibling, slashes → dashes,
+full length), `--delete-branch`, `--no-publish`.
+
+`wtbs list` reads the current project's worktrees from Git. It shows the main
+worktree without a numeric target and numbers the linked worktrees in
+branch/path order:
+
+```text
+ID     BRANCH                           PATH
+main   master                           /home/user/sites/myapp
+@1     feature/api                      /home/user/sites/myapp-feature-api
+@2     feature/reporting                /home/user/sites/myapp-feature-reporting
+```
+
+Use a listed target with `wtbs exec @1 test`, `wtbs @1 test`, or
+`wtbs destroy @1 --dry-run`. The `@` prefix keeps numeric branch names
+unambiguous. Indexes are temporary: creating or removing a worktree can
+renumber later entries, so run `wtbs list` again after the worktree set changes.
 
 ## Safety: destructive-operation guards
 
