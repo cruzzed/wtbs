@@ -50,7 +50,7 @@ EOF
 }
 
 teardown() {
-    rm -rf "$TMP_ORIGIN" "$WT"
+    rm -rf "$TMP_ORIGIN" "$WT" "${TMP_ORIGIN}-numeric"
 }
 
 @test "exec runs an alias in the worktree directory" {
@@ -209,4 +209,25 @@ PROBE
     run "$SCRIPT" exec feature/exec settings-probe
     [ "$status" -eq 0 ]
     [[ "$output" == *"shared=unset"* ]]
+}
+
+@test "exec resolves a numeric worktree target" {
+    run "$SCRIPT" exec @1 whereami
+    [ "$status" -eq 0 ]
+    grep -qx "$WT" "$WT/whereami.out"
+}
+
+@test "shorthand resolves a numeric worktree target" {
+    run "$SCRIPT" @1 whereami
+    [ "$status" -eq 0 ]
+    grep -qx "$WT" "$WT/whereami.out"
+}
+
+@test "numeric branch targets retain their existing meaning" {
+    git branch 1
+    local numeric_wt="${TMP_ORIGIN}-numeric"
+    git worktree add -q "$numeric_wt" 1
+    run "$SCRIPT" exec 1 pwd
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"$numeric_wt"* ]]
 }

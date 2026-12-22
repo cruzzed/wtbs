@@ -135,3 +135,45 @@ teardown() {
     remove_worktree "$TMP_WT/fallback"
     [[ ! -d "$TMP_WT/fallback" ]]
 }
+
+@test "linked worktree records exclude main and sort by branch then path" {
+    cd "$TMP_ORIGIN"
+    git worktree add -q "$TMP_WT/zeta" feature/new
+    git worktree add -q "$TMP_WT/alpha" feature/test
+    run _linked_worktree_records "$TMP_ORIGIN"
+    [ "$status" -eq 0 ]
+    [ "${#lines[@]}" -eq 2 ]
+    [ "${lines[0]}" = "$TMP_WT/zeta"$'\tfeature/new' ]
+    [ "${lines[1]}" = "$TMP_WT/alpha"$'\tfeature/test' ]
+}
+
+@test "worktree records include detached worktrees without a branch" {
+    cd "$TMP_ORIGIN"
+    git worktree add --detach -q "$TMP_WT/detached" HEAD
+    run _worktree_records "$TMP_ORIGIN"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"$TMP_WT/detached"$'\t'* ]]
+}
+
+@test "index target resolves the same order as linked worktree records" {
+    cd "$TMP_ORIGIN"
+    git worktree add -q "$TMP_WT/zeta" feature/new
+    git worktree add -q "$TMP_WT/alpha" feature/test
+    run _worktree_path_for_index "$TMP_ORIGIN" @1
+    [ "$status" -eq 0 ]
+    [ "$output" = "$TMP_WT/zeta" ]
+    run _worktree_path_for_index "$TMP_ORIGIN" @2
+    [ "$status" -eq 0 ]
+    [ "$output" = "$TMP_WT/alpha" ]
+}
+
+@test "index target rejects malformed and out-of-range indexes" {
+    cd "$TMP_ORIGIN"
+    git worktree add -q "$TMP_WT/alpha" feature/test
+    local target
+    for target in @0 @-1 @nope @01 @2; do
+        run _worktree_path_for_index "$TMP_ORIGIN" "$target"
+        [ "$status" -eq 1 ]
+        [[ "$output" == *"wtbs list"* ]]
+    done
+}

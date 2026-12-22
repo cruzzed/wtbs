@@ -14,6 +14,7 @@ The design of wtbs, recorded so it doesn't have to be re-derived.
 | [0008](0008-copy-is-a-git-aware-residue-mirror.md) | Copy is a git-aware residue mirror with yml + .wtbsignore exclusions |
 | [0009](0009-destructive-op-guards-and-danger-scan.md) | Destructive-op guards and the danger scan; sandboxed test execution |
 | [0010](0010-runtime-strap-activation.md) | Runtime strap activation uses per-branch state |
+| [0011](0011-worktree-list-and-numeric-targets.md) | Git-backed worktree listing and temporary numeric targets |
 
 New decisions get the next number, `Accepted` status, and the same
 Context / Decision / Consequences shape. Superseded decisions are marked,

@@ -20,12 +20,15 @@ Commands:
   create <branch>        Create a new worktree and bootstrap it.
   bootstrap --main-repo <path>
                          Bootstrap the current worktree directory.
-  destroy <branch|path>  Destroy a worktree and free its resources.
-  exec <branch|path> [cmd...]
+  destroy <branch|path|@N>
+                         Destroy a worktree and free its resources.
+  exec <branch|path|@N> [cmd...]
                          Run a preset/alias/command inside a worktree: its
                          directory, .env, straps, and bin dirs. With no
                          command, lists what's available.
-  <branch|path> [cmd...] Shorthand for exec.
+  <branch|path|@N> [cmd...]
+                         Shorthand for exec.
+  list                   List worktrees and their numeric @N targets.
   straps                 List available straps (worktree > main > bundled).
   strap add <name>       Activate a strap in the current worktree.
   strap customize <name> Copy a bundled strap into .wtbs/straps/<name> for
@@ -33,8 +36,8 @@ Commands:
   strap init <name>      Scaffold a new project strap in .wtbs/straps/.
   --help                 Show this help.
 
-Global options (may appear in any position for create/bootstrap/destroy/
-strap add; before the worktree name for exec/shorthand):
+Global options (may appear in any position for create/bootstrap/destroy/list/
+strap add; before the worktree target for exec/shorthand):
   --dry-run              Preview without making changes; on create this
                          renders the full bootstrap plan (merged straps,
                          ports, env updates, and every hook command).
@@ -79,10 +82,10 @@ main() {
                     # through verbatim (including -flags), so stop global flag
                     # parsing and dispatch immediately.
                     case "$command" in
-                        create|bootstrap|destroy|straps|strap) ;;
+                        create|bootstrap|destroy|list|straps|strap) ;;
                         exec)
                             shift
-                            [[ $# -gt 0 ]] || fatal "exec requires a branch or path"
+                            [[ $# -gt 0 ]] || fatal "exec requires a branch, path, or @N target"
                             command="$1"
                             shift
                             [[ "${1:-}" == "--" ]] && shift
@@ -114,8 +117,11 @@ main() {
             cmd_bootstrap
             ;;
         destroy)
-            [[ ${#positionals[@]} -ge 1 ]] || fatal "destroy requires a branch or path"
+            [[ ${#positionals[@]} -ge 1 ]] || fatal "destroy requires a branch, path, or @N target"
             cmd_destroy "${positionals[0]}"
+            ;;
+        list)
+            cmd_list
             ;;
         straps)
             cmd_straps

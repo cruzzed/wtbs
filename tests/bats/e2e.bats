@@ -555,3 +555,76 @@ YML
     run "$SCRIPT" destroy feature/danger-verb
     [ "$status" -eq 0 ]
 }
+
+@test "list shows main and numbered linked worktrees in deterministic order" {
+    git branch feature/zeta
+    git branch feature/alpha
+    git worktree add -q "$(dirname "$TMP_ORIGIN")/wt-zeta" feature/zeta
+    git worktree add -q "$(dirname "$TMP_ORIGIN")/wt-alpha" feature/alpha
+    run "$SCRIPT" list
+    [ "$status" -eq 0 ]
+    grep -Eq "^main +[^ ]+ +$TMP_ORIGIN$" <<< "$output"
+    grep -Eq "^@1 +feature/alpha +.*/wt-alpha$" <<< "$output"
+    grep -Eq "^@2 +feature/zeta +.*/wt-zeta$" <<< "$output"
+}
+
+@test "list from a linked worktree uses the same project records" {
+    git branch feature/list-linked
+    git worktree add -q "$(dirname "$TMP_ORIGIN")/wt-list-linked" feature/list-linked
+    cd "$(dirname "$TMP_ORIGIN")/wt-list-linked"
+    run "$SCRIPT" list
+    [ "$status" -eq 0 ]
+    grep -Eq "^main +[^ ]+ +$TMP_ORIGIN$" <<< "$output"
+    grep -Eq "^@1 +feature/list-linked +.*/wt-list-linked$" <<< "$output"
+}
+
+@test "list accepts a relative main repository override outside the project" {
+    git branch feature/list-override
+    git worktree add -q "$(dirname "$TMP_ORIGIN")/wt-list-override" feature/list-override
+    cd "$(dirname "$TMP_ORIGIN")"
+    run "$SCRIPT" --main-repo "$(basename "$TMP_ORIGIN")" list
+    [ "$status" -eq 0 ]
+    grep -Eq "^main +[^ ]+ +$TMP_ORIGIN$" <<< "$output"
+    grep -Eq "^@1 +feature/list-override +.*/wt-list-override$" <<< "$output"
+}
+
+@test "list reports when only the main worktree exists" {
+    run "$SCRIPT" list
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"no linked worktrees"* ]]
+}
+
+@test "destroy dry-run resolves a numeric worktree target" {
+    git branch feature/index-dry
+    git worktree add -q "$(dirname "$TMP_ORIGIN")/wt-index-dry" feature/index-dry
+    run "$SCRIPT" destroy @1 --dry-run
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"would destroy $(dirname "$TMP_ORIGIN")/wt-index-dry and unregister branch feature/index-dry"* ]]
+    [[ -d "$(dirname "$TMP_ORIGIN")/wt-index-dry" ]]
+}
+
+@test "destroy removes a numeric worktree target and its branch state" {
+    run "$SCRIPT" create feature/index-destroy
+    [ "$status" -eq 0 ]
+    local wt
+    wt="$(git worktree list --porcelain | awk '/^worktree /{print $2}' | grep -v "^$TMP_ORIGIN$")"
+    run "$SCRIPT" destroy @1
+    [ "$status" -eq 0 ]
+    [[ ! -d "$wt" ]]
+    ! grep -q "^feature/index-destroy" .wtbs/registry.tsv
+}
+
+@test "invalid numeric targets fail without executing or destroying" {
+    git branch feature/index-invalid
+    git worktree add -q "$(dirname "$TMP_ORIGIN")/wt-index-invalid" feature/index-invalid
+    local target
+    for target in @0 @-1 @nope @2; do
+        run "$SCRIPT" exec "$target" pwd
+        [ "$status" -eq 1 ]
+        [[ "$output" == *"wtbs list"* ]]
+        run "$SCRIPT" destroy "$target" --dry-run
+        [ "$status" -eq 1 ]
+        [[ "$output" == *"wtbs list"* ]]
+    done
+    [[ -d "$(dirname "$TMP_ORIGIN")/wt-index-invalid" ]]
+}
